@@ -1,6 +1,7 @@
 package com.bateriasapp.pricing;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 
 /**
  * Método de pago y su recargo sobre el subtotal.
@@ -20,5 +21,15 @@ public enum MetodoPago {
 
     public BigDecimal getPorcentajeRecargo() {
         return porcentajeRecargo;
+    }
+
+     /** Valor tal como se guarda en la BD (minúscula, coincide con el CHECK de la tabla pedidos). */
+
+     public String getValor() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    public static MetodoPago desdeValor(String valor) {
+        return valueOf(valor.toUpperCase(Locale.ROOT));
     }
 }

@@ -147,7 +147,7 @@ public class PedidoService {
      * con dinero eso produce pesos perdidos. La regla de redondeo vive en CalculadoraPrecio.
      */
     private BigDecimal calcularPrecio(Pedido pedido) {
-        MetodoPago metodoPago = MetodoPago.valueOf(pedido.getMetodoPago().toUpperCase(Locale.ROOT));
+        MetodoPago metodoPago = MetodoPago.desdeValor(pedido.getMetodoPago());
         return calculadoraPrecio.calcularPrecioFinal(
                 pedido.getProducto().getPrecioBase(), metodoPago, pedido.getEntregaBateriaUsada());
     }

@@ -75,7 +75,7 @@ public class FacturaService {
             throw new ConflictoNegocioException("El pedido " + pedido.getId() + " ya tiene factura");
         }
 
-        MetodoPago metodoPago = MetodoPago.valueOf(pedido.getMetodoPago().toUpperCase(Locale.ROOT));
+        MetodoPago metodoPago = MetodoPago.valueOf(pedido.getMetodoPago());
         DesglosePrecio desglose = calculadoraPrecio.desglosarPrecioFinal(pedido.getPrecioFinal(), metodoPago);
 
         Factura factura = new Factura();
