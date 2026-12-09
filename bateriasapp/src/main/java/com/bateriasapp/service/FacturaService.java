@@ -18,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Locale;
 
 @Service
 public class FacturaService {
@@ -75,7 +74,7 @@ public class FacturaService {
             throw new ConflictoNegocioException("El pedido " + pedido.getId() + " ya tiene factura");
         }
 
-        MetodoPago metodoPago = MetodoPago.valueOf(pedido.getMetodoPago());
+        MetodoPago metodoPago = MetodoPago.desdeValor(pedido.getMetodoPago());
         DesglosePrecio desglose = calculadoraPrecio.desglosarPrecioFinal(pedido.getPrecioFinal(), metodoPago);
 
         Factura factura = new Factura();
