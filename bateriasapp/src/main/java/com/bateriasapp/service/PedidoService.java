@@ -70,35 +70,34 @@ public class PedidoService {
         return PedidoResponse.desde(pedidoRepository.save(pedido));
     }
 
+
     @Transactional
     public PedidoResponse actualizar(Integer id, PedidoActualizarRequest request) {
         Pedido pedido = buscarEntidad(id);
         EstadoPedido estadoActual = EstadoPedido.desdeValor(pedido.getEstado());
+
         if (!estadoActual.esModificable()) {
             throw new ConflictoNegocioException("El pedido " + id + " está en estado '"
                     + estadoActual.getValor() + "' y no se puede modificar");
         }
 
-        // Solo se recalcula si algo que afecta el precio realmente cambió; así un PUT sin cambios
-        // no altera el precio pactado aunque el precio base del producto haya variado después.
-        boolean recalcular = false;
+        // Cada método actualiza un atributo y devuelve si hubo cambios.
+        boolean productoModificado = actualizarProducto(pedido, request.productoId());
 
-        if (request.productoId() != null && !request.productoId().equals(pedido.getProducto().getId())) {
-            pedido.setProducto(buscarProductoDisponible(request.productoId()));
-            recalcular = true;
-        }
-        if (request.metodoPago() != null && !aValorBd(request.metodoPago()).equals(pedido.getMetodoPago())) {
-            pedido.setMetodoPago(aValorBd(request.metodoPago()));
-            recalcular = true;
-        }
-        if (request.entregaBateriaUsada() != null
-                && !request.entregaBateriaUsada().equals(pedido.getEntregaBateriaUsada())) {
-            pedido.setEntregaBateriaUsada(request.entregaBateriaUsada());
-            recalcular = true;
-        }
+        boolean metodoPagoModificado = actualizarMetodoPago(pedido, request.metodoPago());
+
+        boolean bateriaUsadaModificada = actualizarEntregaBateriaUsada(
+                pedido, request.entregaBateriaUsada());
+
+        // Solo se recalcula el precio cuando cambia alguno de los atributos relacionados.
+        boolean recalcular = productoModificado
+                || metodoPagoModificado
+                || bateriaUsadaModificada;
+
         if (recalcular) {
             pedido.setPrecioFinal(calcularPrecio(pedido));
         }
+
         return PedidoResponse.desde(pedidoRepository.save(pedido));
     }
 
@@ -141,6 +140,55 @@ public class PedidoService {
         return pedidoRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Pedido", id));
     }
+
+
+
+    /**
+     * Actualiza el producto del pedido cuando se recibe un producto diferente.
+     * Retorna true si se realizó una modificación.
+     */
+    private boolean actualizarProducto(Pedido pedido, Integer productoId) {
+        if (productoId == null || productoId.equals(pedido.getProducto().getId())) {
+            return false;
+        }
+
+        pedido.setProducto(buscarProductoDisponible(productoId));
+        return true;
+    }
+
+    /**
+     * Actualiza el método de pago cuando se recibe uno diferente.
+     * Retorna true si se realizó una modificación.
+     */
+    private boolean actualizarMetodoPago(Pedido pedido, String metodoPago) {
+        if (metodoPago == null) {
+            return false;
+        }
+
+        String nuevoMetodoPago = aValorBd(metodoPago);
+
+        if (nuevoMetodoPago.equals(pedido.getMetodoPago())) {
+            return false;
+        }
+
+        pedido.setMetodoPago(nuevoMetodoPago);
+        return true;
+    }
+
+    /**
+     * Actualiza la configuración de entrega de batería usada cuando cambia.
+     * Retorna true si se realizó una modificación.
+     */
+    private boolean actualizarEntregaBateriaUsada(Pedido pedido, Boolean entregaBateriaUsada) {
+        if (entregaBateriaUsada == null
+                || entregaBateriaUsada.equals(pedido.getEntregaBateriaUsada())) {
+            return false;
+        }
+
+        pedido.setEntregaBateriaUsada(entregaBateriaUsada);
+        return true;
+    }
+
 
     /**
      * Por qué BigDecimal: double no representa decimales exactos (0.1 + 0.2 != 0.3);
