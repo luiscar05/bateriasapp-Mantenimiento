@@ -17,18 +17,22 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
+
 import java.util.Map;
 
 @Service
 public class ReporteService {
 
     /** Una venta cuenta desde que el pedido está pagado; cotizados, confirmados y cancelados no suman. */
-    private static final List<String> ESTADOS_DE_VENTA = List.of(
-            EstadoPedido.PAGADO.getValor(),
-            EstadoPedido.EN_ENTREGA.getValor(),
-            EstadoPedido.ENTREGADO.getValor(),
-            EstadoPedido.FACTURADO.getValor());
+    private static final List<String> ESTADOS_DE_VENTA =
+            EstadoPedido.valoresDeEstadosDeVenta();
+
+     // Posición de cada columna en las filas Object[] que devuelven las consultas de PedidoRepository.
+    private static final int COL_METODO_PAGO = 0;
+    private static final int COL_CANTIDAD_VENTAS = 1;
+    private static final int COL_TOTAL_VENTAS = 2;
+    private static final int COL_ESTADO = 0;
+    private static final int COL_CANTIDAD_PEDIDOS = 1;
 
     private final PedidoRepository pedidoRepository;
     private final BateriaUsadaService bateriaUsadaService;
@@ -47,26 +51,34 @@ public class ReporteService {
         List<Object[]> filas = pedidoRepository.resumirVentasPorMetodoPago(
                 desde.atStartOfDay(), hasta.plusDays(1).atStartOfDay(), ESTADOS_DE_VENTA);
 
-        Map<String, Object[]> filasPorMetodo = new HashMap<>();
-        for (Object[] fila : filas) {
-            filasPorMetodo.put((String) fila[0], fila);
-        }
+        Map<String, Object[]> filasPorMetodo = indexarPorMetodoPago(filas);
 
         List<VentasPorMetodoPagoResponse> porMetodoPago = new ArrayList<>();
         long totalPedidos = 0;
         BigDecimal totalVentas = BigDecimal.ZERO;
         for (MetodoPago metodoPago : MetodoPago.values()) {
-            String valor = metodoPago.name().toLowerCase(Locale.ROOT);
-            Object[] fila = filasPorMetodo.get(valor);
-            long cantidad = fila == null ? 0 : ((Number) fila[1]).longValue();
-            BigDecimal total = fila == null
-                    ? BigDecimal.ZERO
-                    : ((BigDecimal) fila[2]).setScale(0, RoundingMode.HALF_UP);
-            porMetodoPago.add(new VentasPorMetodoPagoResponse(valor, cantidad, total));
-            totalPedidos += cantidad;
-            totalVentas = totalVentas.add(total);
+            VentasPorMetodoPagoResponse linea = lineaDeVentas(metodoPago, filasPorMetodo.get(metodoPago.getValor()));
+            porMetodoPago.add(linea);
+            totalPedidos += linea.cantidadPedidos();
+            totalVentas = totalVentas.add(linea.totalVentas());
         }
         return new ReporteVentasResponse(desde, hasta, totalPedidos, totalVentas, porMetodoPago);
+    }
+
+    private static Map<String, Object[]> indexarPorMetodoPago(List<Object[]> filas) {
+        Map<String, Object[]> filasPorMetodo = new HashMap<>();
+        for (Object[] fila : filas) {
+            filasPorMetodo.put((String) fila[COL_METODO_PAGO], fila);
+        }
+        return filasPorMetodo;
+    }
+   /** Un método de pago sin ventas aparece igual, con ceros, para que el reporte sea predecible. */
+    private static VentasPorMetodoPagoResponse lineaDeVentas(MetodoPago metodoPago, Object[] fila) {
+        long cantidad = fila == null ? 0 : ((Number) fila[COL_CANTIDAD_VENTAS]).longValue();
+        BigDecimal total = fila == null
+                ? BigDecimal.ZERO
+                : ((BigDecimal) fila[COL_TOTAL_VENTAS]).setScale(0, RoundingMode.HALF_UP);
+        return new VentasPorMetodoPagoResponse(metodoPago.getValor(), cantidad, total);
     }
 
     @Transactional(readOnly = true)
@@ -79,7 +91,7 @@ public class ReporteService {
     public List<PedidosPorEstadoResponse> pedidosPorEstado() {
         Map<String, Long> conteos = new HashMap<>();
         for (Object[] fila : pedidoRepository.contarPorEstado()) {
-            conteos.put((String) fila[0], ((Number) fila[1]).longValue());
+            conteos.put((String) fila[COL_ESTADO], ((Number) fila[COL_CANTIDAD_PEDIDOS]).longValue());
         }
         List<PedidosPorEstadoResponse> resultado = new ArrayList<>();
         for (EstadoPedido estado : EstadoPedido.values()) {
