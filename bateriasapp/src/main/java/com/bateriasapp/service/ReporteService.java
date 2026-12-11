@@ -24,11 +24,8 @@ import java.util.Map;
 public class ReporteService {
 
     /** Una venta cuenta desde que el pedido está pagado; cotizados, confirmados y cancelados no suman. */
-    private static final List<String> ESTADOS_DE_VENTA = List.of(
-            EstadoPedido.PAGADO.getValor(),
-            EstadoPedido.EN_ENTREGA.getValor(),
-            EstadoPedido.ENTREGADO.getValor(),
-            EstadoPedido.FACTURADO.getValor());
+    private static final List<String> ESTADOS_DE_VENTA =
+            EstadoPedido.valoresDeEstadosDeVenta();
 
      // Posición de cada columna en las filas Object[] que devuelven las consultas de PedidoRepository.
     private static final int COL_METODO_PAGO = 0;

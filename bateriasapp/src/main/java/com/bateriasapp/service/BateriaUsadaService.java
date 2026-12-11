@@ -17,14 +17,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
 
 @Service
 public class BateriaUsadaService {
 
-    /** La batería se recibe físicamente cuando el domiciliario entrega el producto nuevo. */
-    private static final Set<EstadoPedido> ESTADOS_CON_RECEPCION =
-            Set.of(EstadoPedido.EN_ENTREGA, EstadoPedido.ENTREGADO, EstadoPedido.FACTURADO);
 
     private final BateriaUsadaRepository bateriaUsadaRepository;
     private final PedidoService pedidoService;
@@ -58,10 +54,11 @@ public class BateriaUsadaService {
             throw new ConflictoNegocioException("El pedido " + pedido.getId() + " no incluye entrega de batería usada");
         }
         EstadoPedido estadoPedido = EstadoPedido.desdeValor(pedido.getEstado());
-        if (!ESTADOS_CON_RECEPCION.contains(estadoPedido)) {
+        if (!estadoPedido.permiteRegistrarBateriaUsada()) {
             throw new ConflictoNegocioException("La batería usada solo se registra cuando el pedido está en entrega, "
                     + "entregado o facturado; estado actual: " + estadoPedido.getValor());
         }
+
         if (bateriaUsadaRepository.existsByPedidoId(pedido.getId())) {
             throw new ConflictoNegocioException("El pedido " + pedido.getId() + " ya tiene una batería usada registrada");
         }
